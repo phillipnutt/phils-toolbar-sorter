@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 (not released yet)
+
+- Fixed: a button could show up in a scene its mod leaves it out of (KRASH in
+  flight, for one) after going from the Space Center, VAB or Tracking Station to
+  flight or back. A button its own mod doesn't show in a scene now stays off
+  there.
+
 ## 0.2.0 (not released yet)
 
 - **One setup per scene:** the Space Center, the VAB and SPH, flight and map

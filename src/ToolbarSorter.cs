@@ -24,9 +24,9 @@ using KSP.UI.Screens;
 using UnityEngine;
 
 [assembly: KSPAssembly("PhilsToolbarSorter", 0, 2)]
-[assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyFileVersion("0.2.0.0")]
-[assembly: AssemblyInformationalVersion("0.2.0")]
+[assembly: AssemblyVersion("0.2.1.0")]
+[assembly: AssemblyFileVersion("0.2.1.0")]
+[assembly: AssemblyInformationalVersion("0.2.1")]
 [assembly: AssemblyTitle("Phil's Toolbar Sorter")]
 
 namespace PhilsToolbarSorter
@@ -71,8 +71,7 @@ namespace PhilsToolbarSorter
         readonly Dictionary<UIListItem, Seen> seen = new Dictionary<UIListItem, Seen>();
         readonly Dictionary<ApplicationLauncherButton, bool> kspSays = new Dictionary<ApplicationLauncherButton, bool>();   // KSP's own verdict, this scene
         bool patched;
-        int sortsLogged, errorsLogged;
-        SceneSetup lastHere;
+        int sortsLogged, errorsLogged, keptOffLogged;
 
         void Start()
         {
@@ -199,16 +198,10 @@ namespace PhilsToolbarSorter
                 ApplauncherLayout layout = ApplicationLauncher.Instance != null ? ApplicationLauncher.Instance.CurrentLayout : null;
                 SceneSetup here = Here;
                 Folders.Tend(layout != null ? here : null, Setup.SceneOf(HighLogic.LoadedScene));
+                // No re-check of every button on a scene change: KSP's own check after each
+                // scene loads asks the postfix about every button, with this scene's setup.
                 if (layout != null && here != null)
                 {
-                    // Into a scene with its own setup: buttons that stay on the bar from the
-                    // last scene get KSP to decide again whether they show here.
-                    if (here != lastHere)
-                    {
-                        lastHere = here;
-                        foreach (Seen s in seen.Values.ToList())
-                            if (s.Button != null) ApplyVisibility(s);
-                    }
                     Tend(layout.GetModList(), false, here);
                     Tend(layout.GetStockList(), true, here);
                 }
@@ -287,10 +280,20 @@ namespace PhilsToolbarSorter
             return s;
         }
 
+        // A button on the bar that shouldn't be goes off. One KSP itself said doesn't belong
+        // in this scene: KSP's toolbar rebuild (flat bar to upright and back) switches every
+        // button on, then hides only the ones it still counts as showing, so a button that
+        // lasts the whole session could stay on in a scene its mod left it out of.
         void KeepOffIfHidden(Seen s)
         {
             GameObject go = s.Button.gameObject;
             if (!go.activeSelf || Folders.IsLent(s.Item)) return;
+            if (s.Button != OwnButton && kspSays.TryGetValue(s.Button, out bool kspWould) && !kspWould)
+            {
+                go.SetActive(false);
+                if (keptOffLogged++ < 40) Debug.Log($"[PhilsToolbarSorter] Kept {s.Name} [{s.Id}] off: its mod doesn't show it in this scene.");
+                return;
+            }
             if (!HiddenByPlayer(s))
             {
                 s.WasOnBar = true;
